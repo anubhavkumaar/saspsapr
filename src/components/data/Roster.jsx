@@ -1,9 +1,21 @@
+import { useState } from 'react'
 import { Label } from '../status/Label.jsx'
 import { useInView } from '../motion/useInView.js'
 
 const initials = name => name.split(' ').map(w => w[0]).join('').slice(0, 2)
 
-// sections: { section, count?, people: { id?, name, initials?, callSign?, rank?, dept?, status?, statusTone?, muted?, meta?, tags? }[] }[]
+// The member's photo when there is one; initials until then, or when the (third-party) link has gone dead.
+function Avatar({ photo, text }) {
+  const [failed, setFailed] = useState('')
+  const shot = photo && failed !== photo ? photo : ''
+  return (
+    <span className={'roster__av' + (shot ? ' roster__av--photo' : '')}>
+      {shot ? <img src={shot} alt="" loading="lazy" onError={() => setFailed(shot)}/> : text}
+    </span>
+  )
+}
+
+// sections: { section, count?, people: { id?, name, initials?, photo?, callSign?, rank?, dept?, status?, statusTone?, muted?, meta?, tags? }[] }[]
 // `count` replaces the default "N officers" note in the section band; `meta` is a detail block under the name;
 // `tags` appends extra labels after dept/status; `muted` dims a row (a vacant slot).
 // Section bands and rows slide in one after another; --i is the running index across the whole list.
@@ -20,7 +32,7 @@ export function Roster({ sections = [] }) {
             <h4 style={{ '--i': head }}>{s.section}<em>{s.count ?? `${p.length} officer${p.length !== 1 ? 's' : ''}`}</em></h4>
             {p.length ? p.map((o, i) => (
               <div key={o.id ?? i} className={'roster__p' + (o.muted ? ' roster__p--muted' : '')} style={{ '--i': k++ }}>
-                <span className="roster__av">{o.initials ?? initials(o.name)}</span>
+                <Avatar photo={o.photo} text={o.initials ?? initials(o.name)}/>
                 <div><b>{o.name}</b><small>{[o.callSign, o.rank].filter(Boolean).join(' · ')}</small>{o.meta}</div>
                 <span className="roster__tags">
                   {o.dept && <Label>{o.dept}</Label>}
