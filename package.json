@@ -8,11 +8,13 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "deploy": "node deploy.js"
+    "deploy": "node deploy.js",
+    "seed:roster": "node scripts/seed-roster.mjs"
   },
   "dependencies": {
     "firebase": "^12.11.0",
     "framer-motion": "^12.38.0",
+    "lucide-react": "1.55.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-router-dom": "^7.14.0"
