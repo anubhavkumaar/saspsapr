@@ -3,7 +3,7 @@ import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query, setDoc 
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Plus, Settings2, X } from 'lucide-react'
 import { db } from '../../firebase'
 import { isManagementUser } from '../../lib/auth'
-import { ROSTER_CERTS, ROSTER_RANKS, ROSTER_SECTION_DEFAULT, ROSTER_STATUSES, rosterBadge, rosterCerts, rosterRank } from '../../lib/roster'
+import { ROSTER_CERTS, ROSTER_RANKS, ROSTER_SECTION_DEFAULT, ROSTER_STATUSES, OVERWATCH, isOverwatch, rosterBadge, rosterCerts, rosterRank } from '../../lib/roster'
 import {
   Alert, Button, Chip, ChipGroup, DataTable, Field, FieldRow, Icon, Input, Panel, Reveal, Section, SectionHeader, Select, Textarea,
 } from '../../components'
@@ -145,8 +145,8 @@ export function RosterManagement({ user, role }) {
   const addRow = async section => {
     try {
       await addDoc(collection(db, 'sapr_roster'), {
-        section, badge: '', cid: '', name: 'New Ranger',
-        rank: 'Ranger', certs: [], title: '', phone: '', notes: '', photo: '', bio: '',
+        section, badge: '', cid: '', name: section === OVERWATCH ? 'New Overwatch' : 'New Ranger',
+        rank: section === OVERWATCH ? OVERWATCH : 'Ranger', certs: [], title: '', phone: '', notes: '', photo: '', bio: '',
         dob: '', tags: [], licenses: [], vehicles: [], properties: [],
         status: 'Active', joinDate: '', promoDate: '',
         vacant: false, order: Date.now(),
@@ -202,14 +202,15 @@ export function RosterManagement({ user, role }) {
     { key: 'name',    label: COLS[1],  render: text('name', { placeholder: r => (r.vacant ? 'Unassigned' : '') }) },
     { key: 'rank',    label: COLS[2],  render: (_, m) => (
       <Select value={rosterRank(rowOf(m)) || 'Ranger'} onChange={e => handleSelect(m.id, 'rank', e.target.value)} disabled={saving.has(m.id)}>
-        {ROSTER_RANKS.map(r => <option key={r}>{r}</option>)}
+        <optgroup label="SAPR">{ROSTER_RANKS.map(r => <option key={r}>{r}</option>)}</optgroup>
+        <optgroup label="SASP oversight"><option value={OVERWATCH}>Overwatch (SASP)</option></optgroup>
       </Select>
     ) },
     { key: 'cid',     label: COLS[3],  render: text('cid', { mono: true }) },
     { key: 'certs',   label: COLS[4],  render: (_, m) => (
       <ChipGroup>{ROSTER_CERTS.map(c => <Chip key={c} active={rosterCerts(rowOf(m)).includes(c)} onClick={() => !saving.has(m.id) && toggleCert(m.id, c)}>{c}</Chip>)}</ChipGroup>
     ) },
-    { key: 'title',   label: COLS[5],  render: text('title') },
+    { key: 'title',   label: COLS[5],  render: text('title', { placeholder: r => (isOverwatch(r) ? 'SASP rank, e.g. Trooper' : '') }) },
     { key: 'photo',   label: COLS[6],  render: text('photo', { placeholder: 'https://…' }) },
     { key: 'phone',   label: COLS[7],  render: text('phone', { mono: true }) },
     { key: 'status',  label: COLS[8],  render: (_, m) => (

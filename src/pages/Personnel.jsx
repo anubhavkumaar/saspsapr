@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { resolvePhotoUrl } from '../lib/photo'
 import {
-  ROSTER_CERTS, asList, daysSince, fmtDays, fmtRosterDate, initialsOf, isVacant, rosterBadge, rosterCallsigns, rosterCerts, rosterRank, useRosterMember,
+  ROSTER_CERTS, asList, daysSince, fmtDays, fmtRosterDate, initialsOf, isVacant, rosterBadge, rosterCallsigns, rosterCerts, rankLabel, useRosterMember,
 } from '../lib/roster'
 import { Button, ChipGroup, Chip, Empty, FormBlock, Label, Panel, Photo, Reveal, Section, SectionHeader, Split, SubHeading } from '../components'
 
@@ -44,7 +44,7 @@ function PersonnelRecord({ param }) {
   const facts = [
     { k: 'Badge',         v: rosterBadge(m) || '—' },
     { k: 'Callsign',      v: rosterCallsigns(m).join(' · ') || '—' },
-    { k: 'Rank',          v: rosterRank(m) || '—' },
+    { k: 'Rank',          v: rankLabel(m) || '—' },
     { k: 'Section',       v: m.section || '—' },
     { k: 'CID',           v: m.cid || '—' },
     { k: 'Date of birth', v: m.dob || '—' },
@@ -63,16 +63,16 @@ function PersonnelRecord({ param }) {
     <Section tight id="personnel-record">
       <div style={{ marginBottom: 28 }}><Button as={Link} to="/personnel" size="sm" variant="ghost" icon={ArrowLeft}>Personnel</Button></div>
       <Reveal>
-        <SectionHeader num={rosterBadge(m) || '—'} eyebrow={rosterRank(m) || undefined} title={vacant ? 'Unassigned' : m.name}
+        <SectionHeader num={rosterBadge(m) || '—'} eyebrow={rankLabel(m) || undefined} title={vacant ? 'Unassigned' : m.name}
           aside={<Label>{vacant ? 'Vacant' : (m.status || '—')}</Label>}/>
       </Reveal>
 
       <Split variant="wide-right">
         <Reveal>
           <div className="pp-shots">
-            <Photo ratio="4/5" caption={rosterRank(m) || undefined}>
+            <Photo ratio="4/5" caption={rankLabel(m) || undefined}>
               {showing
-                ? <img src={showing} alt={`${m.name}, ${rosterRank(m)}`} onError={() => setFailed(showing)}/>
+                ? <img src={showing} alt={`${m.name}, ${rankLabel(m)}`} onError={() => setFailed(showing)}/>
                 : <span className="pp-ini" aria-hidden="true">{initialsOf(m.name) || '—'}</span>}
             </Photo>
             {gallery.length > 1 && (

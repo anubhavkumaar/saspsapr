@@ -16,6 +16,14 @@ export const ROSTER_STATUSES = ['Active', 'Inactive', 'LOA']
 // SAPR rank only. Docs written while it was a SASP sub-unit used callSign/saprRank.
 export const rosterBadge = m => m.badge || m.callSign || ''
 export const rosterRank  = m => m.rank  || m.saprRank || ''
+
+// Overwatch holds SASP seniors who oversee SAPR. They are not rangers: the public pages show their SASP title
+// in place of a SAPR rank, and they are left out of the ranger count. 'Overwatch' is both a section and a rank
+// value — the admin editor offers it beside the SAPR ladder — and either one marks a member as Overwatch.
+export const OVERWATCH   = 'Overwatch'
+export const isOverwatch = m => m.section === OVERWATCH || (m.rank || '') === OVERWATCH
+// Public-facing rank. The admin roster editor keeps using rosterRank, whose value must be one of ROSTER_RANKS.
+export const rankLabel   = m => isOverwatch(m) ? ['SASP', m.title].filter(Boolean).join(' ') : rosterRank(m)
 export const badgeNumber = m => (rosterBadge(m).match(/(\d+)\s*$/) || [null, ''])[1]
 export const rosterCallsigns = m => [...new Set([
   badgeNumber(m),

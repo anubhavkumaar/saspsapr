@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { resolvePhotoUrl } from '../../lib/photo'
-import { badgeNumber, groupBySection, initialsOf, isVacant, rosterBadge, rosterRank, useSelfProfiles, withSelfProfile } from '../../lib/roster'
+import { badgeNumber, groupBySection, initialsOf, isVacant, rosterBadge, rankLabel, useSelfProfiles, withSelfProfile } from '../../lib/roster'
 import { Empty, Reveal, Section, SectionHeader } from '../../components'
 
 // The faces behind the record: the same live roster grouped by rank tier, as ID plates, one block per rank. A member's
@@ -22,7 +22,7 @@ function Plate({ m }) {
         </span>
         <span className="plate__body">
           <span className="plate__name">{name}</span>
-          <span className="plate__rank">{rosterRank(m) || '—'}</span>
+          <span className="plate__rank">{rankLabel(m) || '—'}</span>
         </span>
       </Link>
     </li>
@@ -59,7 +59,7 @@ export function PersonnelSection({ roster }) {
               {open.length > 0 && (
                 <p className="plate-open">
                   <span className="plate-open__k">Open</span>
-                  {open.map((m, i) => <span key={m.id || i} className="plate-open__slot"><b>{rosterBadge(m) || '—'}</b>{rosterRank(m)}</span>)}
+                  {open.map((m, i) => <span key={m.id || i} className="plate-open__slot"><b>{rosterBadge(m) || '—'}</b>{rankLabel(m)}</span>)}
                 </p>
               )}
             </Reveal>

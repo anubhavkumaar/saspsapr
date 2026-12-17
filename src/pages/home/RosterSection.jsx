@@ -5,7 +5,7 @@ import logoLockup from '../../assets/Ci37hio.png'
 import { fmtDate } from '../../lib/dates'
 import { useMdtEntries } from '../../lib/mdt'
 import { mdtToasts } from '../../lib/mdtToasts'
-import { ROSTER_CERTS, fmtDays, fmtRosterDate, daysSince, groupBySection, initialsOf, isVacant, rosterBadge, rosterCerts, rosterRank } from '../../lib/roster'
+import { ROSTER_CERTS, fmtDays, fmtRosterDate, daysSince, groupBySection, initialsOf, isVacant, rosterBadge, rosterCerts, rankLabel, isOverwatch } from '../../lib/roster'
 import { Button, Empty, Label, MdtEntry, MdtPhone, Reveal, Roster, Section, SectionHeader, Segmented, Split, Tally } from '../../components'
 
 // Date over its derived age — time in department / since promotion are never stored, so they never go stale.
@@ -18,7 +18,7 @@ const datedBit = (label, date) => {
 function toPerson(m) {
   const vacant = isVacant(m)
   const certs  = vacant ? [] : rosterCerts(m)
-  const bits   = vacant ? [] : [m.cid && `CID ${m.cid}`, m.title, datedBit('Joined', m.joinDate), datedBit('Promoted', m.promoDate)].filter(Boolean)
+  const bits   = vacant ? [] : [m.cid && `CID ${m.cid}`, !isOverwatch(m) && m.title, datedBit('Joined', m.joinDate), datedBit('Promoted', m.promoDate)].filter(Boolean)
   const meta = (bits.length || certs.length) ? (
     <div className="roster__meta">
       {bits.map(b => <span key={b}>{b}</span>)}
@@ -30,7 +30,7 @@ function toPerson(m) {
     name: vacant ? 'Unassigned' : m.name,
     initials: vacant ? '—' : initialsOf(m.name),
     callSign: rosterBadge(m) || '—',
-    rank: rosterRank(m),
+    rank: rankLabel(m),
     status: vacant ? 'Vacant' : (m.status || undefined),
     muted: vacant,
     meta,
@@ -40,13 +40,13 @@ function toPerson(m) {
 // The department sheet leads with a Ranger Count; this is that number plus the breakdown it implies.
 // Zero-valued states are dropped rather than shown as 0.
 function rosterStats(members) {
-  const sworn = members.filter(m => !isVacant(m))
+  const sworn = members.filter(m => !isVacant(m) && !isOverwatch(m))   // Overwatch is SASP, not rangers
   return [
     { value: sworn.length, label: sworn.length === 1 ? 'ranger on the books' : 'rangers on the books' },
     { value: sworn.filter(m => m.status === 'Active').length,   label: 'Active' },
     { value: sworn.filter(m => m.status === 'Inactive').length, label: 'Inactive' },
     { value: sworn.filter(m => m.status === 'LOA').length,      label: 'On LOA' },
-    { value: members.length - sworn.length,                     label: 'Open slots' },
+    { value: members.filter(isVacant).length,                   label: 'Open slots' },
   ].filter((t, i) => i === 0 || t.value > 0)
 }
 
