@@ -155,6 +155,8 @@ a.plate:hover .plate__win{transform:translate(-2px,-2px);box-shadow:var(--shadow
 .app-detail{display:flex;flex-direction:column;gap:20px}
 .app-detail__row{border-top:1px solid var(--rule);padding-top:12px}
 .app-detail__row .t-label{display:block;margin-bottom:6px}
+.app-detail__check{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.app__tags .lbl{animation:sapr-fade .3s ease both}
 .app-detail__actions{display:flex;justify-content:flex-end;gap:10px;border-top:var(--bw) solid var(--frame);padding-top:16px}
 .app-detail__linked{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
 .app-detail__linked b{display:block;overflow-wrap:anywhere}

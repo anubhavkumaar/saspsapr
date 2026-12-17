@@ -5,10 +5,11 @@ import { ArrowLeftRight, Plus, RefreshCw, Trash2, Unlink } from 'lucide-react'
 import { db } from '../../firebase'
 import { isManagementUser, secondaryAuth } from '../../lib/auth'
 import { getAppStatus } from '../../lib/applications'
+import { checkApplicant, useDeptRosters } from '../../lib/deptRosters'
 import { ACTIVE_STAGES, APP_PER_PAGE, STATUS_PIPELINE, TERMINAL_STAGES } from '../../data/applications'
 import { USER_ROLES } from '../../data/recruitment'
 import {
-  Alert, ApplicationCard, Button, Chip, ChipGroup, Empty, Field, FormStack, Input, Modal, Paginator, Reveal, SearchInput, Section, SectionHeader, Select,
+  Alert, ApplicationCard, Button, Chip, ChipGroup, Empty, Field, FormStack, Input, Label, Modal, Paginator, Reveal, SearchInput, Section, SectionHeader, Select,
 } from '../../components'
 
 const pad2 = n => String(n).padStart(2, '0')
@@ -23,7 +24,7 @@ const suggestEmail = name => {
 
 // The open application: pipeline stage, linked account, the answers, delete.
 // Mounted per application (keyed), so the account-link form starts fresh each time one is opened.
-function ApplicationDetail({ app, user, userList, onStatus, onDelete, onClose }) {
+function ApplicationDetail({ app, user, userList, rosterCheck, onStatus, onDelete, onClose }) {
   const [linkMode,     setLinkMode]     = useState(null)        // 'create' | 'existing' | null
   const [linkEmail,    setLinkEmail]    = useState('')
   const [linkPass,     setLinkPass]     = useState('')
@@ -188,6 +189,10 @@ function ApplicationDetail({ app, user, userList, onStatus, onDelete, onClose })
 
       {[
         { q: 'Current Department',            a: app.department },
+        // Checked live against that department's tab of the shared roster sheet (lib/deptRosters).
+        { q: 'Roster Check',                  a: rosterCheck === undefined ? 'Checking rosters…'
+                                                : rosterCheck ? <span className="app-detail__check"><Label tone={rosterCheck.tag.tone}>{rosterCheck.tag.label}</Label>{rosterCheck.detail}</span>
+                                                : 'No roster for this department' },
         { q: 'Current Rank / Callsign',       a: app.rank || '—' },
         { q: 'Availability',                  a: app.availability || '—' },
         { q: 'Discord Tag',                   a: app.discord || '—' },
@@ -212,6 +217,7 @@ export function Applications({ user, role }) {
   const [search,      setSearch]      = useState('')
   const [appPage,     setAppPage]     = useState(0)
   const [selectedApp, setSelectedApp] = useState(null)
+  const deptRosters = useDeptRosters()
   const [backfillBusy, setBackfillBusy] = useState(false)
   const [backfillMsg,  setBackfillMsg]  = useState('')
 
@@ -338,10 +344,12 @@ export function Applications({ user, role }) {
             {pagedApps.map((app, i) => {
               const statusId = getAppStatus(app)
               const st = stageOf(statusId)
+              // Roster tag only while the application is in progress: accepted applicants have left their old department.
+              const rc = statusId === 'ranger' || statusId === 'rejected' ? null : checkApplicant(app, deptRosters)
               return (
                 <Reveal key={app.id} delay={Math.min(i * 0.05, 0.35)}>
                   <ApplicationCard name={app.name} citizenId={app.citizenId} department={app.department} rank={app.rank}
-                    tags={[{ label: st.label, tone: st.tone }]} muted={statusId === 'ranger' || statusId === 'rejected'} linked={!!app.linkedUid}
+                    tags={[{ label: st.label, tone: st.tone }, ...(rc ? [rc.tag] : [])]} muted={statusId === 'ranger' || statusId === 'rejected'} linked={!!app.linkedUid}
                     why={app.why} availability={app.availability} discord={app.discord} onClick={() => setSelectedApp(app)}/>
                 </Reveal>
               )
@@ -355,6 +363,7 @@ export function Applications({ user, role }) {
         <Modal open onClose={() => setSelectedApp(null)} width={640} title={selectedApp.name}
           sub={`CID: ${selectedApp.citizenId} · ${selectedApp.department}${selectedApp.rank ? ` · ${selectedApp.rank}` : ''}`}>
           <ApplicationDetail key={selectedApp.id} app={selectedApp} user={user} userList={userList}
+            rosterCheck={deptRosters.loading ? undefined : checkApplicant(selectedApp, deptRosters)}
             onStatus={setStatus} onDelete={deleteApp} onClose={() => setSelectedApp(null)}/>
         </Modal>
       )}
