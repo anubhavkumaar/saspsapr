@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import logoLockup from '../../assets/Ci37hio.png'
 import { fmtDate } from '../../lib/dates'
+import { resolvePhotoUrl } from '../../lib/photo'
 import { useMdtEntries } from '../../lib/mdt'
 import { mdtToasts } from '../../lib/mdtToasts'
-import { ROSTER_CERTS, fmtDays, fmtRosterDate, daysSince, groupBySection, initialsOf, isVacant, rosterBadge, rosterCerts, rankLabel, isOverwatch } from '../../lib/roster'
+import { ROSTER_CERTS, fmtDays, fmtRosterDate, daysSince, groupBySection, initialsOf, isVacant, rosterBadge, rosterCerts, rankLabel, isOverwatch, useSelfProfiles, withSelfProfile } from '../../lib/roster'
 import { Button, Empty, Label, MdtEntry, MdtPhone, Reveal, Roster, Section, SectionHeader, Segmented, Split, Tally } from '../../components'
 
 // Date over its derived age — time in department / since promotion are never stored, so they never go stale.
@@ -29,6 +30,7 @@ function toPerson(m) {
     id: m.id,
     name: vacant ? 'Unassigned' : m.name,
     initials: vacant ? '—' : initialsOf(m.name),
+    photo: vacant ? '' : resolvePhotoUrl(m.photo),
     callSign: rosterBadge(m) || '—',
     rank: rankLabel(m),
     status: vacant ? 'Vacant' : (m.status || undefined),
@@ -58,7 +60,8 @@ export function RosterSection({ roster }) {
   const [mf, setMf] = useState('all')
   const toasts = useMemo(() => mdtToasts(entries), [entries])   // the phone keeps dropping alerts from the latest real entries
 
-  const grouped = groupBySection(members, sections)
+  const selfMap = useSelfProfiles()                              // a member's own uploaded photo wins over the roster's
+  const grouped = groupBySection(withSelfProfile(members, selfMap), sections)
   const rows = grouped.map(g => ({
     section: g.name,
     count: `${g.members.filter(m => !isVacant(m)).length} of ${g.members.length} filled`,

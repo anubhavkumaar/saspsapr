@@ -42,8 +42,12 @@ export function SiteHeader() {
   }
 
   const at = p => loc.pathname === p
+  // Roster and Personnel are sections of Home; the URL follows the scroll, so either one lights Roster instead of Home.
+  const onRoster = at('/roster') || at('/personnel')
   const links = [
-    { label: 'Home',       to: '/',          active: onHome },
+    { label: 'Home',       to: '/',          active: onHome && !onRoster },
+    { label: 'Roster',     href: '/roster',  active: onRoster,
+      onClick: () => (onHome ? scrollToSection('roster', '/roster') : navigate('/roster')) },
     { label: 'Field Work', to: '/fieldwork', active: at('/fieldwork') },
     ...(user ? [{ label: 'Licenses', to: '/licenses', active: at('/licenses') }] : []),
     { label: 'Join',       to: '/joinsapr',  active: at('/joinsapr') },
