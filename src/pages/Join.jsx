@@ -6,7 +6,7 @@ import { MANAGEMENT_EMAIL, useAuthUser } from '../lib/auth'
 import { MIN_FILL_MS, SUBMIT_COOLDOWN_MS, getDeviceFingerprint, setRecruitmentOpen, useRecruitmentOpen } from '../lib/recruitment'
 import { DEPARTMENTS, RECRUIT_CHECKS, RECRUIT_LEAD, RECRUIT_TITLE } from '../data/recruitment'
 import {
-  AdminBar, Alert, Button, Card, CardBody, Field, FieldRow, FormStack, Input, Laptop, Panel, PinList, Reveal, Section, SectionHeader, Select, Stamp,
+  AdminBar, Alert, Button, Card, CardBody, Field, FieldRow, FormStack, Input, Label, Laptop, Panel, PinList, Reveal, Section, SectionHeader, Select, Stamp,
 } from '../components'
 import logoLockup from '../assets/Ci37hio.png'
 
@@ -27,6 +27,7 @@ export default function Join() {
   const [busy,    setBusy]    = useState(false)
   const [done,    setDone]    = useState(false)
   const [err,     setErr]     = useState('')
+  const [tries,   setTries]   = useState(0)           // keys the error alert so it shakes again on every failed submit
   const [mountedAt] = useState(() => Date.now())
 
   // Admin form-open/close control
@@ -45,8 +46,12 @@ export default function Join() {
   const isAdmin = adminUser && MANAGEMENT_EMAIL.includes(adminUser.email)
 
   const handleSubmit = async () => {
-    setErr('')
-    if (!name.trim() || !cid.trim() || !dept || !why.trim() || !discord.trim()) return
+    setErr(''); setTries(n => n + 1)
+    // Native `required` lets whitespace-only answers through, so say so instead of doing nothing.
+    if (!name.trim() || !cid.trim() || !dept || !why.trim() || !discord.trim()) {
+      setErr('Please fill in every required field.')
+      return
+    }
 
     // Gate 1: honeypot — bots auto-fill every field.
     if (hp) { setDone(true); return }                       // silently "succeed" for bots
@@ -102,6 +107,7 @@ export default function Join() {
   }
 
   const closed = !formOpen && !isAdmin
+  const deptInfo = DEPARTMENTS.find(d => d.value === dept)
 
   return (
     <Section id="recruit">
@@ -175,15 +181,21 @@ export default function Join() {
                       <Field label="Citizen ID" required><Input mono placeholder="e.g. 1156" value={cid} onChange={e => setCid(e.target.value)} required/></Field>
                     </FieldRow>
                     <FieldRow>
-                      <Field label="Current Department" required><Select placeholder="— Select —" options={DEPARTMENTS} value={dept} onChange={e => setDept(e.target.value)} required/></Field>
+                      <Field label="Current Department" required
+                        hint={deptInfo && (
+                          // keyed by department so the tag re-animates on every change
+                          <span key={dept} className="dept-hint"><Label tone={dept.toLowerCase()}>{deptInfo.scope}</Label>{deptInfo.area} jurisdiction</span>
+                        )}>
+                        <Select placeholder="— Select —" options={DEPARTMENTS} value={dept} onChange={e => setDept(e.target.value)} required/>
+                      </Field>
                       <Field label="Current Rank / Callsign"><Input placeholder="e.g. Officer, Deputy, Sgt." value={rank} onChange={e => setRank(e.target.value)}/></Field>
                     </FieldRow>
                     <Field label="Availability (shifts / hours per week)"><Input placeholder="e.g. Evenings IST, ~10 hrs/week" value={avail} onChange={e => setAvail(e.target.value)}/></Field>
                     <Field label="Why do you want to join SAPR?" required hint="1 or 2 lines, no AI">
-                      <Input placeholder="Your pitch & ambitions — you'll explain the rest to Eddie & Rex in person" value={why} onChange={e => setWhy(e.target.value)} required/>
+                      <Input placeholder="Your pitch & ambitions — you'll explain the rest to Rex & Ricky in person" value={why} onChange={e => setWhy(e.target.value)} required/>
                     </Field>
                     <Field label="Discord Tag" required><Input placeholder="e.g. @anubhavv " value={discord} onChange={e => setDiscord(e.target.value)} required/></Field>
-                    {err && <Alert>{err}</Alert>}
+                    {err && <Alert key={tries}>{err}</Alert>}
                     <div><Button type="submit" iconRight={ArrowRight} disabled={busy}>{busy ? 'Submitting…' : 'Submit Expression of Interest'}</Button></div>
                   </FormStack>
                 </Panel>

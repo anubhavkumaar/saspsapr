@@ -35,5 +35,7 @@
 @keyframes sapr-type{from{opacity:1;width:0}to{opacity:1;width:100%}}
 @keyframes sapr-prog{to{width:100%}}
 @keyframes sapr-crt{0%{transform:scaleX(0);opacity:1}50%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1) scaleY(40);opacity:0}}
+@keyframes sapr-shake{0%{opacity:0;transform:translateX(0)}20%{opacity:1;transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}100%{transform:none}}
+@keyframes sapr-tag{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
 @keyframes sapr-nudge{0%,100%{transform:none}50%{transform:translateY(-4px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.reveal{opacity:1;transform:none}.stamp--pending{opacity:.9}}

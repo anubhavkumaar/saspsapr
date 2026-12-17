@@ -352,6 +352,16 @@ textarea.input{min-height:96px;resize:vertical;line-height:1.5}
 select.input{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(135deg,var(--ink) 50%,transparent 50%);background-position:calc(100% - 18px) 52%,calc(100% - 12px) 52%;background-size:6px 6px;background-repeat:no-repeat;padding-right:36px}
 .search{position:relative}.search svg.lucide{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--ink-3)}.search .input{padding-left:42px}
 .form-stack{display:flex;flex-direction:column;gap:16px}
+/* Empty required select shows its placeholder in placeholder ink; the options themselves keep full ink. */
+select.input:invalid{color:var(--ink-3)}select.input option{color:var(--ink)}
+/* Picked department → its jurisdiction tag slides in (re-keyed per department, so it replays on change). */
+.dept-hint{display:inline-flex;align-items:center;gap:8px;font:500 11.5px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);animation:sapr-tag .35s var(--ease-out) both}
+.dept-hint .lbl{padding:3px 6px;font-size:9.5px;animation:sapr-pop-num .3s var(--ease-stamp) .08s both}
+/* Laptop boot → the form's fields come in one after another; an error shakes in on its own, without the stagger. */
+.laptop--on .form-stack>*{animation:sapr-up .45s var(--ease-out) backwards;animation-delay:calc(.3s + var(--i,0) * 70ms)}
+.form-stack>:nth-child(2){--i:1}.form-stack>:nth-child(3){--i:2}.form-stack>:nth-child(4){--i:3}
+.form-stack>:nth-child(5){--i:4}.form-stack>:nth-child(6){--i:5}.form-stack>:nth-child(n+7){--i:6}
+.laptop--on .form-stack>.alert{animation:sapr-shake .45s var(--ease-out) both}
 .login{max-width:420px;margin:0 auto;border:3px solid var(--frame);background:var(--card);box-shadow:var(--shadow-hard-lg)}
 .login__head{padding:22px 24px;border-bottom:var(--bw) solid var(--frame);background:var(--paper-2)}
 .login__body{padding:22px 24px 26px}
