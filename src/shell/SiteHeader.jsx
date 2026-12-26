@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { LogIn, ShieldCheck } from 'lucide-react'
 import { effectiveRole, useAuthWithRole } from '../lib/auth'
 import { useMyProfile } from '../lib/profile'
+import { useHighCommand } from '../lib/command'
 import { isHomePath, scrollToSection } from '../lib/nav'
 import { Button, Header, ThemeToggle } from '../components'
 import logoLockup from '../assets/Ci37hio.png'
@@ -18,6 +19,7 @@ export function SiteHeader() {
   const onHome   = isHomePath(loc.pathname)
 
   const myProfile = useMyProfile(user)
+  const highCommand = useHighCommand(user).allowed           // Game Warden, Asst. Game Warden, Lead Rangers
   const [loginOpen, setLoginOpen] = useState(false)
 
   // My Profile panel: open for the page it was opened on, so going anywhere else closes it.
@@ -52,6 +54,7 @@ export function SiteHeader() {
     ...(user ? [{ label: 'Licenses', to: '/licenses', active: at('/licenses') }] : []),
     { label: 'Join',       to: '/joinsapr',  active: at('/joinsapr') },
     ...(isRanger ? [{ label: 'Ranger', to: '/ranger', active: at('/ranger') }] : []),
+    ...(highCommand ? [{ label: 'Command', to: '/command', active: at('/command') }] : []),
     ...(resolvedRole === 'management' ? [{ label: 'Admin', to: '/admin', active: at('/admin') }] : []),
   ]
 
