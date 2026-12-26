@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { addDoc, collection, deleteDoc, doc, limitToLast, onSnapshot, orderBy, query, serverTimestamp, setDoc } from 'firebase/firestore'
+import { addDoc, collection, collectionGroup, deleteDoc, doc, limitToLast, onSnapshot, orderBy, query, serverTimestamp, setDoc } from 'firebase/firestore'
 import { db } from '../firebase'
 import { userDocId } from './auth'
 
@@ -89,3 +89,32 @@ export function useAppVotes(appId) {
 export const castVote = (appId, author, vote) =>
   setDoc(doc(db, 'sapr_applications', appId, 'votes', userDocId(author.email)), { ...author, vote, updatedAt: serverTimestamp() })
 export const clearVote = (appId, email) => deleteDoc(doc(db, 'sapr_applications', appId, 'votes', userDocId(email)))
+
+// Every application's votes and comments, from two collection-group listeners rather than two per card.
+// Returns appId => { votes, comments (count), last (newest comment) }.
+export function useAppTalk(enabled) {
+  const [votes,    setVotes]    = useState({})
+  const [comments, setComments] = useState({})
+  useEffect(() => {
+    if (!enabled) return
+    const by = set => snap => {
+      const m = {}
+      snap.docs.forEach(d => { const id = d.ref.parent.parent?.id; if (id) (m[id] ||= []).push(d.data()) })
+      set(m)
+    }
+    const u1 = onSnapshot(collectionGroup(db, 'votes'),    by(setVotes),    () => setVotes({}))
+    const u2 = onSnapshot(collectionGroup(db, 'comments'), by(setComments), () => setComments({}))
+    return () => { u1(); u2() }
+  }, [enabled])
+  const at = c => c.createdAt?.toMillis?.() ?? Infinity          // a comment still being sent is the newest
+  return id => {
+    const cs = comments[id] || []
+    return { votes: votes[id] || [], comments: cs.length, last: cs.reduce((a, c) => (!a || at(c) >= at(a) ? c : a), null) }
+  }
+}
+
+// The same, shaped for ApplicationCard's `talk` strip.
+export const talkFor = ({ votes, comments, last }) => ({
+  tally: VOTES.map(v => ({ n: votes.filter(x => x.vote === v.value).length, v })).filter(t => t.n).map(({ n, v }) => ({ label: `${n} ${v.label}`, tone: v.tone })),
+  comments, last,
+})

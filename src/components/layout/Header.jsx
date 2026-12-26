@@ -15,7 +15,7 @@ export function Header({ logo, name = 'SAPR', sub = 'San Andreas Park Rangers', 
     )
   }
   return (
-    <header className={'hdr' + (links.length > 4 ? ' hdr--many' : '')}>
+    <header className={'hdr' + (links.length > 4 ? ' hdr--many' : '') + (links.length > 6 ? ' hdr--full' : '')}>
       <div className="wrap hdr__in" style={{ position: 'relative' }}>
         <button type="button" className="brand" onClick={onBrand}>
           {logo && <img src={logo} alt="Ranger patch and San Andreas State Parks seal"/>}
