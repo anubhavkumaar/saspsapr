@@ -3,7 +3,8 @@ import { Icon } from '../icons/Icon.jsx'
 import { Label } from '../status/Label.jsx'
 
 // tags: { label, tone }[]. `muted` dims finished applications; `linked` marks a linked account.
-export function ApplicationCard({ name, citizenId, department, rank, tags = [], muted = false, linked = false, why, availability, discord, onClick }) {
+// `talk` adds High Command's strip: { tally: { label, tone }[], comments, last: { name, text } | null }.
+export function ApplicationCard({ name, citizenId, department, rank, tags = [], muted = false, linked = false, why, availability, discord, talk, onClick }) {
   return (
     <button type="button" className={'app' + (muted ? ' app--muted' : '')} onClick={onClick}>
       <div className="app__head">
@@ -21,6 +22,14 @@ export function ApplicationCard({ name, citizenId, department, rank, tags = [], 
         {availability && <span><Icon icon={Clock} size={13}/>{availability}</span>}
         {discord && <span><Icon icon={MessageSquare} size={13}/>{discord}</span>}
       </div>
+      {talk && (
+        <div className="app__talk">
+          {talk.tally.map(t => <Label key={t.label} tone={t.tone}>{t.label}</Label>)}
+          {talk.last
+            ? <><span className="app__last"><b>{talk.last.name}:</b> {talk.last.text}</span><em>{talk.comments} comment{talk.comments === 1 ? '' : 's'}</em></>
+            : <span className="app__last">{talk.tally.length ? 'No comments yet' : 'No votes or comments yet'}</span>}
+        </div>
+      )}
     </button>
   )
 }

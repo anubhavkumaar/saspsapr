@@ -4,16 +4,15 @@ import { collection, deleteDoc, doc, onSnapshot, orderBy, query, serverTimestamp
 import { ArrowLeftRight, Plus, RefreshCw, Trash2, Unlink } from 'lucide-react'
 import { db } from '../../firebase'
 import { isManagementUser, secondaryAuth } from '../../lib/auth'
-import { getAppStatus } from '../../lib/applications'
+import { getAppStatus, isDecided, setApplicationStage, stageOf } from '../../lib/applications'
+import { authorOf, talkFor, useAppTalk, useHighCommand } from '../../lib/command'
 import { checkApplicant, useDeptRosters } from '../../lib/deptRosters'
-import { ACTIVE_STAGES, APP_PER_PAGE, STATUS_PIPELINE, TERMINAL_STAGES } from '../../data/applications'
+import { APP_PER_PAGE, STATUS_PIPELINE } from '../../data/applications'
 import { USER_ROLES } from '../../data/recruitment'
 import {
-  Alert, ApplicationCard, Button, Chip, ChipGroup, Empty, Field, FormStack, Input, Label, Modal, Paginator, Reveal, SearchInput, Section, SectionHeader, Select,
+  Alert, ApplicationCard, Button, Chip, ChipGroup, Empty, Field, FormStack, Input, Modal, Paginator, Reveal, SearchInput, Section, SectionHeader, Select,
 } from '../../components'
-
-const pad2 = n => String(n).padStart(2, '0')
-const stageOf = id => STATUS_PIPELINE.find(s => s.id === id) || STATUS_PIPELINE[0]
+import { AppAnswers, AppCase, Discussion, StageControl } from '../applications/AppCase.jsx'
 
 // Suggest an email like "firstlast@sapr.gg" from the applicant name
 const suggestEmail = name => {
@@ -22,9 +21,9 @@ const suggestEmail = name => {
   return slug ? `${slug}@sapr.gg` : ''
 }
 
-// The open application: pipeline stage, linked account, the answers, delete.
+// The open application: the answers, stage, linked account, delete; and for High Command, the discussion beside it.
 // Mounted per application (keyed), so the account-link form starts fresh each time one is opened.
-function ApplicationDetail({ app, user, userList, rosterCheck, onStatus, onDelete, onClose }) {
+function ApplicationDetail({ app, user, userList, rosterCheck, author, onStatus, onDelete, onClose }) {
   const [linkMode,     setLinkMode]     = useState(null)        // 'create' | 'existing' | null
   const [linkEmail,    setLinkEmail]    = useState('')
   const [linkPass,     setLinkPass]     = useState('')
@@ -33,8 +32,6 @@ function ApplicationDetail({ app, user, userList, rosterCheck, onStatus, onDelet
   const [linkBusy,     setLinkBusy]     = useState(false)
   const [linkErr,      setLinkErr]      = useState('')
   const [linkOk,       setLinkOk]       = useState('')
-
-  const statusId = getAppStatus(app)
 
   // Write the cross-reference between a user doc and an application
   const writeLink = async (userDocId, userEmail, roleToSet) => {
@@ -121,18 +118,9 @@ function ApplicationDetail({ app, user, userList, rosterCheck, onStatus, onDelet
   )
 
   return (
-    <div className="app-detail">
-      <div>
-        <div className="t-label" style={{ marginBottom: 10 }}>Pipeline</div>
-        <div className="stack">
-          <ChipGroup>
-            {ACTIVE_STAGES.map((s, i) => <Chip key={s.id} num={pad2(i + 1)} active={s.id === statusId} onClick={() => onStatus(app.id, s.id)}>{s.label}</Chip>)}
-          </ChipGroup>
-          <ChipGroup>
-            {TERMINAL_STAGES.map(s => <Chip key={s.id} active={s.id === statusId} onClick={() => onStatus(app.id, s.id)}>{s.label}</Chip>)}
-          </ChipGroup>
-        </div>
-      </div>
+    <AppCase side={author && <Discussion app={app} author={author}/>}>
+      <AppAnswers app={app} rosterCheck={rosterCheck}/>
+      <StageControl app={app} onStatus={onStatus}/>
 
       <div className="app-detail__row">
         <div className="t-label">Account</div>
@@ -187,25 +175,11 @@ function ApplicationDetail({ app, user, userList, rosterCheck, onStatus, onDelet
         )}
       </div>
 
-      {[
-        { q: 'Current Department',            a: app.department },
-        // Checked live against that department's tab of the shared roster sheet (lib/deptRosters).
-        { q: 'Roster Check',                  a: rosterCheck === undefined ? 'Checking rosters…'
-                                                : rosterCheck ? <span className="app-detail__check"><Label tone={rosterCheck.tag.tone}>{rosterCheck.tag.label}</Label>{rosterCheck.detail}</span>
-                                                : 'No roster for this department' },
-        { q: 'Current Rank / Callsign',       a: app.rank || '—' },
-        { q: 'Availability',                  a: app.availability || '—' },
-        { q: 'Discord Tag',                   a: app.discord || '—' },
-        { q: 'Why do you want to join SAPR?', a: app.why },
-      ].map(({ q, a }) => (
-        <div key={q} className="app-detail__row"><div className="t-label">{q}</div><div>{a}</div></div>
-      ))}
-
       <div className="app-detail__actions">
         <Button variant="danger" size="sm" icon={Trash2} onClick={() => onDelete(app.id)}>Delete Application</Button>
         <Button size="sm" onClick={onClose}>Done</Button>
       </div>
-    </div>
+    </AppCase>
   )
 }
 
@@ -222,6 +196,8 @@ export function Applications({ user, role }) {
   const [backfillMsg,  setBackfillMsg]  = useState('')
 
   const mgmt = isManagementUser(user, role)
+  const hc   = useHighCommand(user)                      // votes and discussion are High Command's alone
+  const talk = useAppTalk(hc.allowed)
 
   useEffect(() => {
     if (!mgmt) return
@@ -245,31 +221,7 @@ export function Applications({ user, role }) {
 
   if (!mgmt) return null
 
-  const setStatus = async (appId, statusId) => {
-    await setDoc(doc(db, 'sapr_applications', appId), {
-      status: statusId,
-      tags: [statusId],
-      statusUpdatedAt: serverTimestamp(),
-      statusUpdatedBy: user.email,
-    }, { merge: true })
-
-    // Auto-sync the linked user's role based on pipeline stage.
-    // Only touches linked accounts; unlinked apps just update status.
-    const app = apps.find(a => a.id === appId)
-    if (!app?.linkedUid) return
-
-    let derivedRole = null
-    if (statusId === 'ranger')   derivedRole = 'ranger'
-    if (statusId === 'rejected') derivedRole = 'blocked'
-    if (!derivedRole) return     // intermediate stages leave role unchanged
-
-    await setDoc(doc(db, 'sapr_users', app.linkedUid), {
-      role: derivedRole,
-      roleUpdatedAt: serverTimestamp(),
-      roleUpdatedBy: user.email,
-      roleReason:    `auto-synced from pipeline: ${statusId}`,
-    }, { merge: true })
-  }
+  const setStatus = (app, statusId) => setApplicationStage(app, statusId, user.email)
 
   const deleteApp = async id => {
     await deleteDoc(doc(db, 'sapr_applications', id))
@@ -345,11 +297,11 @@ export function Applications({ user, role }) {
               const statusId = getAppStatus(app)
               const st = stageOf(statusId)
               // Roster tag only while the application is in progress: accepted applicants have left their old department.
-              const rc = statusId === 'ranger' || statusId === 'rejected' ? null : checkApplicant(app, deptRosters)
+              const rc = isDecided(app) ? null : checkApplicant(app, deptRosters)
               return (
                 <Reveal key={app.id} delay={Math.min(i * 0.05, 0.35)}>
                   <ApplicationCard name={app.name} citizenId={app.citizenId} department={app.department} rank={app.rank}
-                    tags={[{ label: st.label, tone: st.tone }, ...(rc ? [rc.tag] : [])]} muted={statusId === 'ranger' || statusId === 'rejected'} linked={!!app.linkedUid}
+                    tags={[{ label: st.label, tone: st.tone }, ...(rc ? [rc.tag] : [])]} muted={isDecided(app)} talk={hc.allowed ? talkFor(talk(app.id)) : null} linked={!!app.linkedUid}
                     why={app.why} availability={app.availability} discord={app.discord} onClick={() => setSelectedApp(app)}/>
                 </Reveal>
               )
@@ -360,11 +312,11 @@ export function Applications({ user, role }) {
       )}
 
       {selectedApp && (
-        <Modal open onClose={() => setSelectedApp(null)} width={640} title={selectedApp.name}
+        <Modal open onClose={() => setSelectedApp(null)} width={hc.allowed ? 1080 : 640} title={selectedApp.name}
           sub={`CID: ${selectedApp.citizenId} · ${selectedApp.department}${selectedApp.rank ? ` · ${selectedApp.rank}` : ''}`}>
           <ApplicationDetail key={selectedApp.id} app={selectedApp} user={user} userList={userList}
             rosterCheck={deptRosters.loading ? undefined : checkApplicant(selectedApp, deptRosters)}
-            onStatus={setStatus} onDelete={deleteApp} onClose={() => setSelectedApp(null)}/>
+            author={hc.allowed ? authorOf(user, hc.member) : null} onStatus={setStatus} onDelete={deleteApp} onClose={() => setSelectedApp(null)}/>
         </Modal>
       )}
     </Section>

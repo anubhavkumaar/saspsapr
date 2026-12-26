@@ -16,6 +16,10 @@ rules_version = '2';
 //      their origin department and citizen ID. They cannot list applications or read any other one.
 //   3. sapr_users: a ranger can no longer change `applicationId` on their own document (only `role` was protected before);
 //      without this, change 2 would let them point it at someone else's application.
+//   4. (2026-12-27) High Command: an account whose `badge` names a roster doc ranked Game Warden, Asst. Game Warden or
+//      Lead Ranger (isHighCommand). They read every sapr_application, and alone read and write the Command Room:
+//      sapr_command_chat, and the comments and votes subcollections under each application. To make the badge
+//      trustworthy, owners can no longer change `badge` on their own sapr_users doc (management sets it).
 //
 // In short:
 //   - A role lives on sapr_users/<email with @ and . replaced by _>.role. Three allowlisted emails are always management.
@@ -71,6 +75,28 @@ service cloud.firestore {
       return hasRole('blocked');
     }
 
+    // Game Warden, Asst. Game Warden and Lead Rangers, by roster rank: the account's badge (management-set, see
+    // sapr_users) names sapr_roster/<badge lower-cased>. Mirrors useHighCommand in src/lib/command.js.
+    function isHighCommand() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/sapr_users/$(emailToId()))
+        && myUserDoc().get('role', '') != 'blocked'
+        && myUserDoc().get('badge', '') != ''
+        && exists(/databases/$(database)/documents/sapr_roster/$(myUserDoc().get('badge', '').lower()))
+        && get(/databases/$(database)/documents/sapr_roster/$(myUserDoc().get('badge', '').lower())).data.get('rank', '')
+             in ['Game Warden', 'Asst. Game Warden', 'Lead Ranger'];
+    }
+
+    // A Command Room message or comment, written by the signed-in account as itself.
+    function isOwnPost() {
+      return request.resource.data.email == request.auth.token.email
+        && request.resource.data.keys().hasOnly(['email', 'name', 'rank', 'badge', 'text', 'createdAt'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.createdAt == request.time;
+    }
+
     match /fishing_evidence/{doc} {
       allow read:           if true;
       allow create:         if signedIn() && !isBlocked();
@@ -89,7 +115,8 @@ service cloud.firestore {
       allow update: if isManagement()
                     || (docId == emailToId()
                         && !('role' in request.resource.data.diff(resource.data).affectedKeys())
-                        && !('applicationId' in request.resource.data.diff(resource.data).affectedKeys()));
+                        && !('applicationId' in request.resource.data.diff(resource.data).affectedKeys())
+                        && !('badge' in request.resource.data.diff(resource.data).affectedKeys()));
       allow delete: if isManagement();
     }
 
@@ -99,10 +126,41 @@ service cloud.firestore {
 
     match /sapr_applications/{doc} {
       allow create:             if true;
-      allow read, update, delete: if isManagement();
+      allow read:               if isManagement() || isHighCommand();
+      allow update, delete:     if isManagement();
       // A ranger may read the one application their own account is linked to (the Ranger portal overview shows its
       // origin department and citizen ID). Only `get`, never a listing; and `applicationId` cannot be self-edited (see sapr_users).
       allow get:                if hasRole('ranger') && doc == myUserDoc().get('applicationId', '');
+
+      // Command Room: High Command's discussion of this application, and one vote each (keyed by their account id).
+      match /comments/{c} {
+        allow read:   if isHighCommand();
+        allow create: if isHighCommand() && isOwnPost();
+        allow delete: if isHighCommand() && resource.data.email == request.auth.token.email;
+      }
+      match /votes/{v} {
+        allow read:           if isHighCommand();
+        allow create, update: if isHighCommand() && v == emailToId()
+                              && request.resource.data.email == request.auth.token.email
+                              && request.resource.data.vote in ['select', 'hold', 'reject']
+                              && request.resource.data.keys().hasOnly(['email', 'name', 'rank', 'badge', 'vote', 'updatedAt']);
+        allow delete:         if isHighCommand() && v == emailToId();
+      }
+    }
+
+    // The Command Room's vote and comment counts come from collection-group queries across all applications.
+    match /{path=**}/votes/{v} {
+      allow read: if isHighCommand();
+    }
+    match /{path=**}/comments/{c} {
+      allow read: if isHighCommand();
+    }
+
+    // Command Room channel: High Command only; authors may delete their own messages.
+    match /sapr_command_chat/{m} {
+      allow read:   if isHighCommand();
+      allow create: if isHighCommand() && isOwnPost();
+      allow delete: if isHighCommand() && resource.data.email == request.auth.token.email;
     }
 
     match /sapr_config/{doc} {

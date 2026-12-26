@@ -2,6 +2,7 @@ import { Routes, Route } from 'react-router-dom'
 import { HOME_PATHS } from './lib/nav'
 import { Layout } from './shell/Layout.jsx'
 import Admin from './pages/Admin.jsx'
+import Command from './pages/Command.jsx'
 import FieldWork from './pages/FieldWork.jsx'
 import Home from './pages/Home.jsx'
 import Join from './pages/Join.jsx'
@@ -19,6 +20,7 @@ export default function App() {
         <Route path="/licenses" element={<Licenses/>}/>
         <Route path="/joinsapr" element={<Join/>}/>
         <Route path="/admin" element={<Admin/>}/>
+        <Route path="/command" element={<Command/>}/>
         <Route path="/ranger" element={<Ranger/>}/>
         <Route path="/personnel/:badge" element={<Personnel/>}/>
         <Route path="/:callsign" element={<Personnel/>}/>
